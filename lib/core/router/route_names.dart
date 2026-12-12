@@ -11,4 +11,5 @@ class RouteNames {
   static const String packing = '/packing';
   static const String packingDetail = '/packing/:tripId/:customerId';
   static const String customers = '/customers';
+  static const String shoppingHistory = '/shopping-history';
 }

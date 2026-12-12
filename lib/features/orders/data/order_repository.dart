@@ -6,6 +6,8 @@ abstract class OrderRepository {
   Future<OrderModel> createOrder(OrderModel order);
   Future<List<OrderModel>> getOrdersByTrip(String tripId,
       {DateTime? liveDate, String? status});
+  Future<List<OrderModel>> getAllOrdersByTripPaginated(String tripId,
+      {int pageSize = 500});
   Future<List<OrderModel>> getOrdersByCustomerAndTrip(
       String customerId, String tripId);
   Future<OrderModel> updateOrder(OrderModel order);
@@ -173,6 +175,53 @@ class SupabaseOrderRepository implements OrderRepository {
 
       final response = await query.order('created_at', ascending: false);
       return (response as List).map((row) => OrderModel.fromMap(row)).toList();
+    });
+  }
+
+  @override
+  Future<List<OrderModel>> getAllOrdersByTripPaginated(
+    String tripId, {
+    int pageSize = 500,
+  }) async {
+    if (!_supabaseService.isInitialized) {
+      final result = _devOrders.where((o) => o.tripId == tripId).toList()
+        ..sort((a, b) {
+          final dateCmp = a.liveDate.compareTo(b.liveDate);
+          if (dateCmp != 0) return dateCmp;
+          final createdCmp = (a.createdAt ?? DateTime(1970))
+              .compareTo(b.createdAt ?? DateTime(1970));
+          if (createdCmp != 0) return createdCmp;
+          return a.id.compareTo(b.id);
+        });
+      return result;
+    }
+
+    return SupabaseService.safeCall(() async {
+      final allOrders = <OrderModel>[];
+      var from = 0;
+
+      while (true) {
+        final to = from + pageSize - 1;
+        final response = await _supabaseService.client
+            .from('orders')
+            .select('*, customers(name, phone_number)')
+            .eq('trip_id', tripId)
+            .order('live_date', ascending: true)
+            .order('created_at', ascending: true)
+            .order('id', ascending: true)
+            .range(from, to);
+
+        final batch =
+            (response as List).map((row) => OrderModel.fromMap(row)).toList();
+        allOrders.addAll(batch);
+
+        if (batch.length < pageSize) {
+          break;
+        }
+        from += pageSize;
+      }
+
+      return allOrders;
     });
   }
 

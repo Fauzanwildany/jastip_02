@@ -34,6 +34,12 @@ dependencies:
   # WhatsApp & URL launcher
   url_launcher: ^6.3.0
 
+  # Google Sign-In & Google Sheets / Drive Export
+  google_sign_in: ^6.2.1
+  extension_google_sign_in_as_googleapis_auth: ^2.0.12
+  googleapis: ^13.2.0
+  crypto: ^3.0.3
+
   # Fonts & Icons
   google_fonts: ^6.2.1
 

@@ -100,6 +100,26 @@ class DashboardScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 16),
 
+              // Quick Access: Riwayat Belanja & Ekspor Sheets
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => context.push(RouteNames.shoppingHistory),
+                  icon: const Icon(Icons.history_rounded,
+                      color: AppColors.primary),
+                  label: const Text('Riwayat Belanja & Ekspor Sheets'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.primary,
+                    side: const BorderSide(color: AppColors.primary),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: AppDimensions.borderRadiusMd,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+
               // Summary Statistics Grid
               summaryAsync.when(
                 loading: () => const Center(

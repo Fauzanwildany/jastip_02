@@ -9,6 +9,7 @@ import '../../features/orders/presentation/daily_order_list_screen.dart';
 import '../../features/orders/presentation/quick_order_screen.dart';
 import '../../features/packing/presentation/packing_checklist_screen.dart';
 import '../../features/packing/presentation/packing_customer_list_screen.dart';
+import '../../features/sheet_export/presentation/shopping_history_screen.dart';
 import '../../shared/widgets/app_bottom_nav.dart';
 import 'route_names.dart';
 
@@ -75,6 +76,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: RouteNames.customers,
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => const CustomerListScreen(),
+      ),
+      GoRoute(
+        path: RouteNames.shoppingHistory,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const ShoppingHistoryScreen(),
       ),
     ],
   );

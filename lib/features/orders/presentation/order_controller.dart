@@ -43,6 +43,12 @@ final ordersByTripProvider =
   );
 });
 
+final shoppingHistoryOrdersProvider =
+    FutureProvider.family<List<OrderModel>, String>((ref, tripId) async {
+  final repo = ref.watch(orderRepositoryProvider);
+  return repo.getAllOrdersByTripPaginated(tripId);
+});
+
 final orderControllerProvider =
     StateNotifierProvider<OrderController, AsyncValue<void>>((ref) {
   final repo = ref.watch(orderRepositoryProvider);
@@ -106,6 +112,7 @@ class OrderController extends StateNotifier<AsyncValue<void>> {
 
       // Invalidate current orders lists so UI updates instantly
       _ref.invalidate(ordersByTripProvider);
+      _ref.invalidate(shoppingHistoryOrdersProvider);
       state = const AsyncValue.data(null);
       return saved;
     } catch (e, st) {
@@ -120,6 +127,7 @@ class OrderController extends StateNotifier<AsyncValue<void>> {
     try {
       await _repository.updateOrderStatus(orderId, newStatus);
       _ref.invalidate(ordersByTripProvider);
+      _ref.invalidate(shoppingHistoryOrdersProvider);
     } catch (e, st) {
       state = AsyncValue.error(e, st);
     }
@@ -129,6 +137,7 @@ class OrderController extends StateNotifier<AsyncValue<void>> {
     try {
       await _repository.deleteOrder(orderId);
       _ref.invalidate(ordersByTripProvider);
+      _ref.invalidate(shoppingHistoryOrdersProvider);
     } catch (e, st) {
       state = AsyncValue.error(e, st);
     }
