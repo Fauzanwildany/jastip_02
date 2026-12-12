@@ -17,6 +17,7 @@ Aplikasi Administrasi & Operasional Bisnis Jasa Titip (Jastip) berbasis Android 
 - **Autocomplete Pencarian Pelanggan**: Pencarian cepat berdasarkan Nama atau Nomor WhatsApp (minimal 2 karakter dengan sistem debounce) tanpa reload berulang.
 - **Quick Add Customer**: Pendaftaran pelanggan baru langsung dari form pencarian jika data belum terdaftar.
 - **Upload Screenshot Barang**: Kamera, galeri foto, kompresi otomatis, dan upload ke bucket Supabase Storage (`order-screenshots`).
+- **OCR dan Terjemahan**: Hasil OCR tetap menampilkan teks asli; teks Jepang diterjemahkan otomatis ke Bahasa Indonesia menggunakan ML Kit on-device. Model bahasa diunduh saat pertama kali dipakai, tanpa API key; admin dapat menyalin teks atau memilih terjemahan secara manual untuk Nama Barang.
 - **Form Input Fleksibel**:
   - Nama barang
   - Harga modal (manual tanpa rumus kaku)

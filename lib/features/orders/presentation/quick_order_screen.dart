@@ -1,12 +1,14 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_dimensions.dart';
 import '../../../core/constants/app_typography.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/services/ocr_service.dart';
+import '../../../core/services/ocr_translation_service.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/date_formatter.dart';
 import '../../../shared/models/customer_model.dart';
@@ -18,6 +20,7 @@ import '../../customers/presentation/customer_autocomplete_widget.dart';
 import '../../trips/presentation/trip_controller.dart';
 import 'order_controller.dart';
 import 'widgets/image_upload_widget.dart';
+import 'widgets/ocr_result_card.dart';
 import 'widgets/ocr_scan_button.dart';
 import 'widgets/risk_level_selector.dart';
 
@@ -37,6 +40,11 @@ class _QuickOrderScreenState extends ConsumerState<QuickOrderScreen> {
   final DateTime _liveDate = DateTime.now();
 
   bool _isScanningOcr = false;
+  String? _ocrOriginalText;
+  String? _ocrTranslatedText;
+  bool _isCheckingOcrLanguage = false;
+  bool _ocrTextIsJapanese = false;
+  String? _ocrTranslationError;
 
   final _itemNameController = TextEditingController();
   final _basePriceController = TextEditingController();
@@ -63,6 +71,11 @@ class _QuickOrderScreenState extends ConsumerState<QuickOrderScreen> {
     setState(() {
       _selectedImage = null;
       _isScanningOcr = false;
+      _ocrOriginalText = null;
+      _ocrTranslatedText = null;
+      _isCheckingOcrLanguage = false;
+      _ocrTextIsJapanese = false;
+      _ocrTranslationError = null;
       _selectedRiskLevel = 'Normal';
       // keep customer selected if admin wants to enter another item for the same customer
     });
@@ -75,33 +88,78 @@ class _QuickOrderScreenState extends ConsumerState<QuickOrderScreen> {
 
     setState(() {
       _isScanningOcr = true;
+      _ocrOriginalText = null;
+      _ocrTranslatedText = null;
+      _isCheckingOcrLanguage = false;
+      _ocrTextIsJapanese = false;
+      _ocrTranslationError = null;
     });
 
     try {
       final ocr = await OcrService.instance.recognizeText(image);
       if (!mounted) return;
 
-      final itemName = ocr.suggestedItemName;
-      if (!ocr.success || itemName == null) {
+      if (!ocr.success) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              ocr.errorMessage ??
-                  'Nama barang tidak terdeteksi. Silakan isi secara manual.',
-            ),
+            content: Text(ocr.errorMessage ?? 'Gagal membaca teks dari foto.'),
             backgroundColor: AppColors.warning,
           ),
         );
         return;
       }
 
-      _itemNameController.text = itemName;
+      final originalText = ocr.rawText.trim();
+      if (originalText.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Tidak ada teks yang terbaca pada foto.'),
+            backgroundColor: AppColors.warning,
+          ),
+        );
+        return;
+      }
+
+      setState(() {
+        _ocrOriginalText = originalText;
+        _isCheckingOcrLanguage = true;
+      });
+
+      final itemName = ocr.suggestedItemName;
+      if (itemName != null) {
+        _itemNameController.text = itemName;
+      }
+
+      try {
+        final translation =
+            await OcrTranslationService.instance.translateIfJapanese(
+          originalText,
+        );
+        if (!mounted) return;
+        setState(() {
+          _ocrTextIsJapanese = translation.isJapanese;
+          _ocrTranslatedText = translation.translatedText;
+          _isCheckingOcrLanguage = false;
+        });
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _isCheckingOcrLanguage = false;
+          _ocrTranslationError = e.toString();
+        });
+      }
+
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('OCR mengisi Nama Barang. Form lainnya tidak diubah.'),
+        SnackBar(
+          content: Text(
+            itemName == null
+                ? 'Teks OCR berhasil dibaca. Isi Nama Barang secara manual.'
+                : 'OCR mengisi Nama Barang dari teks asli. Periksa hasil OCR.',
+          ),
           backgroundColor: AppColors.success,
           behavior: SnackBarBehavior.floating,
-          duration: Duration(seconds: 2),
+          duration: const Duration(seconds: 2),
         ),
       );
     } catch (e) {
@@ -120,6 +178,33 @@ class _QuickOrderScreenState extends ConsumerState<QuickOrderScreen> {
         });
       }
     }
+  }
+
+  Future<void> _copyOcrText(String text, String label) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('$label berhasil disalin.'),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  void _useOcrTranslation() {
+    final translation = _ocrTranslatedText;
+    if (translation == null) return;
+
+    _itemNameController.text = translation;
+    _itemFocusNode.requestFocus();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Terjemahan disalin ke Nama Barang. Silakan periksa.'),
+        behavior: SnackBarBehavior.floating,
+        duration: Duration(seconds: 2),
+      ),
+    );
   }
 
   Future<void> _submitOrder(TripModel activeTrip) async {
@@ -375,14 +460,44 @@ class _QuickOrderScreenState extends ConsumerState<QuickOrderScreen> {
                   const SizedBox(height: 8),
                   ImageUploadWidget(
                     selectedImage: _selectedImage,
-                    onImageChanged: (img) =>
-                        setState(() => _selectedImage = img),
+                    onImageChanged: (img) => setState(() {
+                      _selectedImage = img;
+                      _ocrOriginalText = null;
+                      _ocrTranslatedText = null;
+                      _isCheckingOcrLanguage = false;
+                      _ocrTextIsJapanese = false;
+                      _ocrTranslationError = null;
+                    }),
+                    useFullResolution: false,
                   ),
                   if (_selectedImage != null) ...[
                     const SizedBox(height: 10),
                     OcrScanButton(
                       isScanning: _isScanningOcr,
                       onPressed: _scanImageWithOcr,
+                    ),
+                  ],
+                  if (_ocrOriginalText != null) ...[
+                    const SizedBox(height: 10),
+                    OcrResultCard(
+                      originalText: _ocrOriginalText!,
+                      isCheckingLanguage: _isCheckingOcrLanguage,
+                      isJapanese: _ocrTextIsJapanese,
+                      translatedText: _ocrTranslatedText,
+                      translationError: _ocrTranslationError,
+                      onCopyOriginal: () => _copyOcrText(
+                        _ocrOriginalText!,
+                        'Teks asli',
+                      ),
+                      onCopyTranslation: _ocrTranslatedText == null
+                          ? null
+                          : () => _copyOcrText(
+                                _ocrTranslatedText!,
+                                'Terjemahan',
+                              ),
+                      onUseTranslation: _ocrTranslatedText == null
+                          ? null
+                          : _useOcrTranslation,
                     ),
                   ],
                   const SizedBox(height: 20),
