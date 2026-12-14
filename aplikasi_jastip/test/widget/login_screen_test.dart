@@ -21,8 +21,10 @@ void main() {
     expect(find.text('Masuk ke Akun Admin'), findsOneWidget);
 
     // Verify fields
-    expect(find.widgetWithText(TextFormField, 'admin@jastip.id'), findsOneWidget);
-    expect(find.byType(ElevatedButton), findsOneWidget);
+    expect(find.text('Email Admin'), findsOneWidget);
+    expect(find.text('nama@jastip.id'), findsOneWidget);
+    expect(find.text('Kata Sandi'), findsOneWidget);
+    expect(find.byType(TextFormField), findsNWidgets(2));
     expect(find.text('Masuk ke Sistem'), findsOneWidget);
   });
 }

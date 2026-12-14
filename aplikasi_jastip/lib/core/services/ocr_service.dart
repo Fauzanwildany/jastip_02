@@ -70,18 +70,24 @@ class OcrService {
   Future<OcrResult> recognizeText(File imageFile) async {
     final inputImage = InputImage.fromFile(imageFile);
 
-    final latinRecognizer = TextRecognizer(script: TextRecognitionScript.latin);
-    final japaneseRecognizer =
-        TextRecognizer(script: TextRecognitionScript.japanese);
-
     try {
-      final results = await Future.wait([
-        latinRecognizer.processImage(inputImage),
-        japaneseRecognizer.processImage(inputImage),
-      ]);
+      final latinRecognizer =
+          TextRecognizer(script: TextRecognitionScript.latin);
+      late final RecognizedText latinResult;
+      try {
+        latinResult = await latinRecognizer.processImage(inputImage);
+      } finally {
+        await latinRecognizer.close();
+      }
 
-      final latinResult = results[0];
-      final japaneseResult = results[1];
+      final japaneseRecognizer =
+          TextRecognizer(script: TextRecognitionScript.japanese);
+      late final RecognizedText japaneseResult;
+      try {
+        japaneseResult = await japaneseRecognizer.processImage(inputImage);
+      } finally {
+        await japaneseRecognizer.close();
+      }
 
       final allBlocks = <_TextBlockInfo>[];
 
@@ -161,9 +167,6 @@ class OcrService {
     } catch (e) {
       debugPrint('[OcrService] Error: $e');
       return OcrResult.failure('OCR gagal: ${e.toString()}');
-    } finally {
-      latinRecognizer.close();
-      japaneseRecognizer.close();
     }
   }
 
