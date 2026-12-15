@@ -5,6 +5,7 @@ class OrderModel extends Equatable {
   final String tripId;
   final String customerId;
   final String itemName;
+  final String? category;
   final String? screenshotUrl;
   final double basePrice;
   final double serviceFee;
@@ -28,6 +29,7 @@ class OrderModel extends Equatable {
     required this.tripId,
     required this.customerId,
     required this.itemName,
+    this.category,
     this.screenshotUrl,
     required this.basePrice,
     required this.serviceFee,
@@ -56,6 +58,7 @@ class OrderModel extends Equatable {
     String? tripId,
     String? customerId,
     String? itemName,
+    String? category,
     String? screenshotUrl,
     double? basePrice,
     double? serviceFee,
@@ -75,6 +78,7 @@ class OrderModel extends Equatable {
       tripId: tripId ?? this.tripId,
       customerId: customerId ?? this.customerId,
       itemName: itemName ?? this.itemName,
+      category: category ?? this.category,
       screenshotUrl: screenshotUrl ?? this.screenshotUrl,
       basePrice: basePrice ?? this.basePrice,
       serviceFee: serviceFee ?? this.serviceFee,
@@ -105,6 +109,7 @@ class OrderModel extends Equatable {
       tripId: map['trip_id']?.toString() ?? '',
       customerId: map['customer_id']?.toString() ?? '',
       itemName: map['item_name']?.toString() ?? '',
+      category: map['category']?.toString(),
       screenshotUrl: map['screenshot_url']?.toString(),
       basePrice: (map['base_price'] is num)
           ? (map['base_price'] as num).toDouble()
@@ -138,6 +143,7 @@ class OrderModel extends Equatable {
       'trip_id': tripId,
       'customer_id': customerId,
       'item_name': itemName,
+      'category': category,
       'screenshot_url': screenshotUrl,
       'base_price': basePrice,
       'service_fee': serviceFee,
@@ -156,6 +162,7 @@ class OrderModel extends Equatable {
         tripId,
         customerId,
         itemName,
+        category,
         screenshotUrl,
         basePrice,
         serviceFee,

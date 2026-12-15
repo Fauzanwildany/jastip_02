@@ -18,8 +18,10 @@ Aplikasi Administrasi & Operasional Bisnis Jasa Titip (Jastip) berbasis Android 
 - **Quick Add Customer**: Pendaftaran pelanggan baru langsung dari form pencarian jika data belum terdaftar.
 - **Upload Screenshot Barang**: Kamera, galeri foto, kompresi otomatis, dan upload ke bucket Supabase Storage (`order-screenshots`).
 - **OCR dan Terjemahan**: Hasil OCR tetap menampilkan teks asli; teks Jepang diterjemahkan otomatis ke Bahasa Indonesia menggunakan ML Kit on-device. Model bahasa diunduh saat pertama kali dipakai, tanpa API key; admin dapat menyalin teks atau memilih terjemahan secara manual untuk Nama Barang.
+- **Kategori Otomatis MobileNetV3**: Setelah foto barang dipilih, model TFLite mengusulkan kategori secara on-device. Kategori dapat dikoreksi sebelum disimpan, dan prediksi beserta pilihan manual disimpan pada pesanan. Jalankan migrasi `20261216000001_add_category_to_orders.sql` di Supabase sebelum memakai versi aplikasi ini.
 - **Form Input Fleksibel**:
   - Nama barang
+  - Kategori barang (saran otomatis, dapat dikoreksi)
   - Harga modal (manual tanpa rumus kaku)
   - Jastip / service fee (manual)
   - Pilihan cepat Chip Risiko: `Normal`, `Fragile`, `High Risk`, `Hard to Find`
@@ -96,6 +98,7 @@ erDiagram
         uuid trip_id FK
         uuid customer_id FK
         text item_name
+        text category
         text screenshot_url
         numeric base_price
         numeric service_fee

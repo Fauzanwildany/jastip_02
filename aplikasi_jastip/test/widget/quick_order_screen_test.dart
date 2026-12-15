@@ -54,6 +54,7 @@ void main() {
     expect(find.text('Rincian Barang Titipan'), findsOneWidget);
     expect(find.text('Harga Barang (Rp)'), findsOneWidget);
     expect(find.text('Berat Barang (kg)'), findsOneWidget);
+    expect(find.text('Kategori Barang'), findsOneWidget);
     expect(find.text('Jastip / Fee (Rp)'), findsNothing);
     expect(find.text('Ganti Trip'), findsOneWidget);
     await tester.tap(find.text('Ganti Trip'));

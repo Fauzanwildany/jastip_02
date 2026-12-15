@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +8,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_dimensions.dart';
 import '../../../core/constants/app_typography.dart';
 import '../../../core/router/route_names.dart';
+import '../../../core/services/image_classifier_service.dart';
 import '../../../core/services/ocr_service.dart';
 import '../../../core/services/ocr_translation_service.dart';
 import '../../../core/utils/currency_formatter.dart';
@@ -40,6 +42,10 @@ class _QuickOrderScreenState extends ConsumerState<QuickOrderScreen> {
   final DateTime _liveDate = DateTime.now();
 
   bool _isScanningOcr = false;
+  bool _isClassifyingImage = false;
+  bool _categoryManuallyEdited = false;
+  String? _classificationError;
+  double? _classificationConfidence;
   String? _ocrOriginalText;
   String? _ocrTranslatedText;
   bool _isCheckingOcrLanguage = false;
@@ -47,6 +53,7 @@ class _QuickOrderScreenState extends ConsumerState<QuickOrderScreen> {
   String? _ocrTranslationError;
 
   final _itemNameController = TextEditingController();
+  final _categoryController = TextEditingController();
   final _basePriceController = TextEditingController();
   final _itemWeightController = TextEditingController();
   final _notesController = TextEditingController();
@@ -56,6 +63,7 @@ class _QuickOrderScreenState extends ConsumerState<QuickOrderScreen> {
   @override
   void dispose() {
     _itemNameController.dispose();
+    _categoryController.dispose();
     _basePriceController.dispose();
     _itemWeightController.dispose();
     _notesController.dispose();
@@ -65,12 +73,17 @@ class _QuickOrderScreenState extends ConsumerState<QuickOrderScreen> {
 
   void _resetFormForNextOrder() {
     _itemNameController.clear();
+    _categoryController.clear();
     _basePriceController.clear();
     _itemWeightController.clear();
     _notesController.clear();
     setState(() {
       _selectedImage = null;
       _isScanningOcr = false;
+      _isClassifyingImage = false;
+      _categoryManuallyEdited = false;
+      _classificationError = null;
+      _classificationConfidence = null;
       _ocrOriginalText = null;
       _ocrTranslatedText = null;
       _isCheckingOcrLanguage = false;
@@ -80,6 +93,54 @@ class _QuickOrderScreenState extends ConsumerState<QuickOrderScreen> {
       // keep customer selected if admin wants to enter another item for the same customer
     });
     _itemFocusNode.requestFocus();
+  }
+
+  void _onImageChanged(File? image) {
+    setState(() {
+      _selectedImage = image;
+      _categoryController.clear();
+      _categoryManuallyEdited = false;
+      _isClassifyingImage = image != null;
+      _classificationError = null;
+      _classificationConfidence = null;
+      _ocrOriginalText = null;
+      _ocrTranslatedText = null;
+      _isCheckingOcrLanguage = false;
+      _ocrTextIsJapanese = false;
+      _ocrTranslationError = null;
+    });
+
+    if (image != null) {
+      unawaited(_classifyImage(image));
+    }
+  }
+
+  Future<void> _classifyImage(File image) async {
+    try {
+      final result = await ImageClassifierService.instance.classifyImage(image);
+      if (!mounted || _selectedImage?.path != image.path) return;
+
+      setState(() {
+        _isClassifyingImage = false;
+        if (result.success && result.categoryLabel != null) {
+          _classificationConfidence = result.confidence;
+          if (!_categoryManuallyEdited) {
+            _categoryController.text = result.categoryLabel!;
+          }
+        } else {
+          _classificationConfidence = null;
+          _classificationError =
+              result.errorMessage ?? 'Kategori tidak dapat diprediksi.';
+        }
+      });
+    } catch (e) {
+      if (!mounted || _selectedImage?.path != image.path) return;
+      setState(() {
+        _isClassifyingImage = false;
+        _classificationConfidence = null;
+        _classificationError = 'Klasifikasi gambar gagal: $e';
+      });
+    }
   }
 
   Future<void> _scanImageWithOcr() async {
@@ -231,6 +292,9 @@ class _QuickOrderScreenState extends ConsumerState<QuickOrderScreen> {
                 tripId: activeTrip.id,
                 customerId: _selectedCustomer!.id,
                 itemName: _itemNameController.text.trim(),
+                category: _categoryController.text.trim().isEmpty
+                    ? null
+                    : _categoryController.text.trim(),
                 basePrice: basePrice,
                 serviceFee: 0,
                 itemWeightKg: itemWeight,
@@ -460,16 +524,34 @@ class _QuickOrderScreenState extends ConsumerState<QuickOrderScreen> {
                   const SizedBox(height: 8),
                   ImageUploadWidget(
                     selectedImage: _selectedImage,
-                    onImageChanged: (img) => setState(() {
-                      _selectedImage = img;
-                      _ocrOriginalText = null;
-                      _ocrTranslatedText = null;
-                      _isCheckingOcrLanguage = false;
-                      _ocrTextIsJapanese = false;
-                      _ocrTranslationError = null;
-                    }),
+                    onImageChanged: _onImageChanged,
                     useFullResolution: false,
                   ),
+                  if (_isClassifyingImage) ...[
+                    const SizedBox(height: 8),
+                    const LinearProgressIndicator(),
+                    const SizedBox(height: 6),
+                    Text(
+                      'MobileNetV3 sedang memprediksi kategori barang...',
+                      style: AppTypography.caption,
+                    ),
+                  ] else if (_classificationError != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Kategori otomatis gagal: $_classificationError '
+                      'Silakan isi kategori secara manual.',
+                      style: AppTypography.caption
+                          .copyWith(color: AppColors.warning),
+                    ),
+                  ] else if (_classificationConfidence != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Saran MobileNetV3 dengan keyakinan '
+                      '${(_classificationConfidence! * 100).toStringAsFixed(0)}%. '
+                      'Periksa kategori sebelum menyimpan.',
+                      style: AppTypography.caption,
+                    ),
+                  ],
                   if (_selectedImage != null) ...[
                     const SizedBox(height: 10),
                     OcrScanButton(
@@ -535,6 +617,15 @@ class _QuickOrderScreenState extends ConsumerState<QuickOrderScreen> {
                     validator: (v) => (v == null || v.trim().isEmpty)
                         ? 'Nama barang wajib diisi'
                         : null,
+                  ),
+                  const SizedBox(height: 14),
+
+                  AppTextField(
+                    label: 'Kategori Barang',
+                    hint: 'Otomatis dari foto, dapat dikoreksi',
+                    controller: _categoryController,
+                    onChanged: (_) => _categoryManuallyEdited = true,
+                    suffixIcon: const Icon(Icons.category_outlined),
                   ),
                   const SizedBox(height: 14),
 
